@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tonal - Diario y Calendario Personal</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <main class="app-container">
+    <!-- Encabezado: Nombre app, fecha y reloj[cite: 1] -->
+    <header class="app-header">
+      <div class="header-info">
+        <h1 class="app-title">Tonal</h1>
+        <p class="current-date" id="current-date">Martes 8 de Diciembre 2026</p>
+      </div>
+      <div class="live-clock" id="live-clock" aria-label="Hora actual">13:35</div>
+    </header>
+
+    <!-- Pestañas de navegación[cite: 1] -->
+    <nav class="tabs-nav" aria-label="Secciones principales">
+      <button type="button" class="tab-btn active" aria-selected="true">DÍA</button>
+      <button type="button" class="tab-btn" aria-selected="false">MÉTRICAS</button>
+      <button type="button" class="tab-btn" aria-selected="false">AJUSTES</button>
+    </nav>
+
+    <!-- Área principal del calendario diario[cite: 1] -->
+    <section class="calendar-viewport" aria-label="Agenda del día">
+      <div class="timeline-grid" id="timeline-grid">
+        
+        <!-- Línea roja de "Ahora" (posicionada dinámicamente o por porcentaje)[cite: 1] -->
+        <div class="now-indicator" style="top: 64%;" aria-hidden="true">
+          <span class="now-dot"></span>
+          <div class="now-line"></div>
+        </div>
+
+        <!-- Bloque 08:00 - 09:00 (Libre) -->
+        <div class="time-row" data-hour="08:00">
+          <div class="time-label">08:00 - 09:00</div>
+          <div class="time-slot" tabindex="0" role="button" aria-label="Reservar horario de 08:00 a 09:00"></div>
+        </div>
+
+        <!-- Bloque 09:00 - 10:00 (Con actividad terminada) -->
+        <div class="time-row" data-hour="09:00">
+          <div class="time-label">09:00 - 10:00</div>
+          <div class="time-slot has-event">
+            <article class="activity-card status-completed">
+              <h2 class="activity-title">Daily Automatizaciones</h2>
+              <span class="activity-status">Estatus: Terminada</span>
+            </article>
+          </div>
+        </div>
+
+        <!-- Bloque 10:00 - 11:00 (Libre) -->
+        <div class="time-row" data-hour="10:00">
+          <div class="time-label">10:00 - 11:00</div>
+          <div class="time-slot" tabindex="0" role="button" aria-label="Reservar horario de 10:00 a 11:00"></div>
+        </div>
+
+        <!-- Bloque 11:00 - 12:00 (Ejemplo de previsualización al tocar un horario libre) -->
+        <div class="time-row" data-hour="11:00">
+          <div class="time-label">11:00 - 12:00</div>
+          <div class="time-slot is-previewing" tabindex="0" role="button" aria-label="Horario preseleccionado de 11:00 a 12:00">
+            <div class="slot-preview-box">
+              <span>+ Nuevo bloque (11:00 - 12:00)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bloque 12:00 - 13:00 (Con actividad pendiente/sin estatus en el pasado) -->
+        <div class="time-row" data-hour="12:00">
+          <div class="time-label">12:00 - 13:00</div>
+          <div class="time-slot has-event">
+            <article class="activity-card status-pending">
+              <h2 class="activity-title">Preparar presentación</h2>
+              <span class="activity-status">Estatus: -</span>
+            </article>
+          </div>
+        </div>
+
+        <!-- Bloque 13:00 - 14:00 (Libre) -->
+        <div class="time-row" data-hour="13:00">
+          <div class="time-label">13:00 - 14:00</div>
+          <div class="time-slot" tabindex="0" role="button" aria-label="Reservar horario de 13:00 a 14:00"></div>
+        </div>
+
+        <!-- Bloque 14:00 - 15:00 (Libre) -->
+        <div class="time-row" data-hour="14:00">
+          <div class="time-label">14:00 - 15:00</div>
+          <div class="time-slot" tabindex="0" role="button" aria-label="Reservar horario de 14:00 a 15:00"></div>
+        </div>
+
+        <!-- Bloque 15:00 - 16:00 (Libre) -->
+        <div class="time-row" data-hour="15:00">
+          <div class="time-label">15:00 - 16:00</div>
+          <div class="time-slot" tabindex="0" role="button" aria-label="Reservar horario de 15:00 a 16:00"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Botón auxiliar flotante para actividades pasadas sin estatus[cite: 1] -->
+    <button type="button" class="fab-assistant" aria-label="Atender 1 actividad pasada pendiente">
+      <svg class="fab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
+      <span class="fab-badge">1</span>
+    </button>
+
+    <!-- Barra inferior de navegación temporal (Ayer / Mañana)[cite: 1] -->
+    <footer class="bottom-nav">
+      <div class="day-controls">
+        <button type="button" class="nav-arrow-btn" aria-label="Ir al día anterior (Ayer)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+            <polygon points="17 4 7 12 17 20 17 4"></polygon>
+          </svg>
+        </button>
+        <button type="button" class="nav-arrow-btn" aria-label="Ir al día siguiente (Mañana)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+            <polygon points="7 4 17 12 7 20 7 4"></polygon>
+          </svg>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Cuadro pequeño (Modal/Popover) para definir actividad al tocar horario libre[cite: 1] -->
+    <!-- Nota: Añade la clase "is-open" al div para visualizarlo activo -->
+    <div class="quick-modal-backdrop" id="quick-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="quick-modal-card">
+        <header class="modal-header">
+          <h3 id="modal-title">Reservar horario</h3>
+          <span class="modal-time-badge">11:00 hrs</span>
+        </header>
+        <form class="modal-form" onsubmit="return false;">
+          <div class="form-group">
+            <label for="activity-name">Actividad</label>
+            <input type="text" id="activity-name" placeholder="Ej. Revisión de métricas" autocomplete="off" required>
+          </div>
+          <div class="form-group">
+            <label for="activity-duration">Duración</label>
+            <select id="activity-duration">
+              <option value="30">30 minutos</option>
+              <option value="60" selected>1 hora</option>
+              <option value="90">1 hora 30 min</option>
+              <option value="120">2 horas</option>
+            </select>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn-cancel">Cancelar</button>
+            <button type="submit" class="btn-save">Guardar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+  </main>
+
+</body>
+</html>
