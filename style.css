@@ -1,0 +1,452 @@
+:root {
+  --bg-page: #050505;
+  --bg-app: #0d0e10;
+  --bg-surface: #16181c;
+  --border-subtle: #33373d;
+  --border-strong: #68707a;
+
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+
+  /* Colores de pestañas y acciones */
+  --teal-active: #14494c;
+  --teal-border: #26787d;
+  --tab-inactive: #4b5563;
+  --tab-inactive-border: #6b7280;
+
+  /* Estados de tarjetas de actividad */
+  --status-green-top: #376123;
+  --status-green-bottom: #233f16;
+  --status-green-border: #4d8532;
+
+  --status-gray-top: #525558;
+  --status-gray-bottom: #26282a;
+  --status-gray-border: #767a7e;
+
+  /* Indicadores de alerta y tiempo actual */
+  --accent-red: #ef1a1a;
+  --badge-red: #a84444;
+  --fab-bg: #154c4f;
+  --fab-border: #2d8a8f;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+/* Contenedor principal responsivo (estilo app móvil centrada en escritorio) */
+.app-container {
+  width: 100%;
+  max-width: 480px;
+  height: 100vh;
+  max-height: 920px;
+  background-color: var(--bg-app);
+  border-left: 1px solid var(--border-strong);
+  border-right: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+@media (min-width: 500px) {
+  body {
+    align-items: center;
+    padding: 1rem;
+  }
+  .app-container {
+    height: 92vh;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.75);
+  }
+}
+
+/* --- ENCABEZADO --- */
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 1.25rem 1.25rem 1rem;
+}
+
+.app-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.current-date {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-top: 0.25rem;
+}
+
+.live-clock {
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding-top: 0.35rem;
+}
+
+/* --- PESTAÑAS (TABS) --- */
+.tabs-nav {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 0 2px;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.tab-btn {
+  background-color: var(--tab-inactive);
+  color: var(--text-primary);
+  border: 1px solid var(--tab-inactive-border);
+  border-bottom: none;
+  padding: 0.55rem 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.tab-btn:hover:not(.active) {
+  background-color: #5b6675;
+}
+
+.tab-btn.active {
+  background-color: var(--teal-active);
+  border-color: var(--teal-border);
+  font-weight: 600;
+}
+
+/* --- LÍNEA DE TIEMPO Y CALENDARIO --- */
+.calendar-viewport {
+  flex: 1;
+  overflow-y: auto;
+  position: relative;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-subtle) transparent;
+}
+
+.timeline-grid {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.time-row {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  min-height: 68px;
+}
+
+.time-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  color: var(--text-primary);
+  border-right: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+  user-select: none;
+}
+
+.time-slot {
+  position: relative;
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 2px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.time-slot:not(.has-event):hover,
+.time-slot:not(.has-event):focus-visible {
+  background-color: rgba(38, 120, 125, 0.16);
+  outline: none;
+}
+
+/* Previsualización de reserva de horario */
+.time-slot.is-previewing .slot-preview-box {
+  height: 100%;
+  min-height: 60px;
+  border: 1.5px dashed var(--teal-border);
+  background-color: rgba(20, 73, 76, 0.35);
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  color: #8ce0e5;
+  font-weight: 500;
+}
+
+/* --- TARJETAS DE ACTIVIDAD --- */
+.activity-card {
+  height: 100%;
+  min-height: 62px;
+  border-radius: 2px;
+  padding: 0.45rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  z-index: 2;
+}
+
+.activity-title {
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-align: center;
+  margin-top: 0.2rem;
+  color: #ffffff;
+}
+
+.activity-status {
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.9);
+  align-self: flex-start;
+}
+
+.status-completed {
+  background: linear-gradient(180deg, var(--status-green-top) 0%, var(--status-green-bottom) 100%);
+  border: 1px solid var(--status-green-border);
+}
+
+.status-pending {
+  background: linear-gradient(180deg, var(--status-gray-top) 0%, var(--status-gray-bottom) 100%);
+  border: 1px solid var(--status-gray-border);
+}
+
+/* --- LÍNEA ROJA DE "AHORA" --- */
+.now-indicator {
+  position: absolute;
+  left: 92px; /* Alineada exactamente al borde derecho de la columna de horas */
+  right: 0;
+  display: flex;
+  align-items: center;
+  z-index: 10;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.now-dot {
+  width: 11px;
+  height: 11px;
+  background-color: var(--accent-red);
+  border-radius: 50%;
+  margin-left: -6px;
+  flex-shrink: 0;
+}
+
+.now-line {
+  height: 3px;
+  width: 100%;
+  background-color: var(--accent-red);
+}
+
+/* --- BOTÓN AUXILIAR FLOTANTE (FAB) --- */
+.fab-assistant {
+  position: absolute;
+  right: 16px;
+  bottom: 36px;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background-color: var(--fab-bg);
+  border: 2px solid var(--fab-border);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 20;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65);
+  transition: transform 0.15s ease, background-color 0.2s ease;
+}
+
+.fab-assistant:hover {
+  transform: scale(1.05);
+  background-color: #1b6064;
+}
+
+.fab-icon {
+  width: 26px;
+  height: 26px;
+  background-color: #5cb85c;
+  border-radius: 4px;
+  padding: 3px;
+  stroke: #ffffff;
+}
+
+.fab-badge {
+  position: absolute;
+  top: -4px;
+  right: -2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: var(--badge-red);
+  border: 1.5px solid #e08b8b;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* --- BARRA INFERIOR DE NAVEGACIÓN --- */
+.bottom-nav {
+  height: 62px;
+  background-color: var(--bg-app);
+  border-top: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  padding: 0 1.25rem;
+  z-index: 15;
+}
+
+.day-controls {
+  display: flex;
+  gap: 0.85rem;
+}
+
+.nav-arrow-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background-color 0.15s ease;
+}
+
+.nav-arrow-btn:hover {
+  background-color: var(--bg-surface);
+}
+
+.nav-arrow-btn svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* --- CUADRO RÁPIDO PARA DEFINIR ACTIVIDAD (MODAL) --- */
+.quick-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.72);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 30;
+}
+
+.quick-modal-backdrop.is-open {
+  display: flex;
+}
+
+.quick-modal-card {
+  width: 100%;
+  max-width: 320px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--teal-border);
+  border-radius: 6px;
+  padding: 1.1rem;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.85);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.9rem;
+}
+
+.modal-header h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.modal-time-badge {
+  font-size: 0.75rem;
+  background-color: var(--teal-active);
+  border: 1px solid var(--teal-border);
+  padding: 0.15rem 0.5rem;
+  border-radius: 3px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.85rem;
+}
+
+.form-group label {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.form-group input,
+.form-group select {
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  padding: 0.5rem 0.65rem;
+  border-radius: 4px;
+  font-size: 0.88rem;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+  outline: none;
+  border-color: var(--teal-border);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.btn-cancel,
+.btn-save {
+  padding: 0.45rem 0.85rem;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-cancel {
+  background-color: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.btn-save {
+  background-color: var(--teal-active);
+  border: 1px solid var(--teal-border);
+  color: #ffffff;
+}
