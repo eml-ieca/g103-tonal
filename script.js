@@ -1,5 +1,5 @@
 // ==========================================
-// TONAL - CAPA 1 & CAPA 2 (PLANEAR Y GUARDAR)
+// TONAL - CAPA 1, CAPA 2 & CAPA 3 (BOTÓN AUXILIAR)
 // ==========================================
 
 const HORA_INICIO = 8;  // 08:00 (8 AM)
@@ -8,6 +8,7 @@ const STORAGE_KEY = 'tonal_actividades_v1';
 
 let fechaActiva = new Date();
 let horaSeleccionadaMinutos = null;
+let pilaPendientes = [];
 
 // Formatea un número entero a dos dígitos (ej. 8 -> "08")
 function formatearDosDigitos(numero) {
@@ -20,6 +21,12 @@ function obtenerClaveFecha(fecha) {
   const mes = formatearDosDigitos(fecha.getMonth() + 1);
   const dia = formatearDosDigitos(fecha.getDate());
   return `${anio}-${mes}-${dia}`;
+}
+
+// Convierte una clave YYYY-MM-DD a objeto Date a medianoche local
+function claveAFechaLocal(clave) {
+  const [anio, mes, dia] = clave.split('-').map(Number);
+  return new Date(anio, mes - 1, dia, 0, 0, 0, 0);
 }
 
 // Convierte minutos desde medianoche a formato HH:MM (ej. 540 -> "09:00")
@@ -85,6 +92,20 @@ function actualizarFecha() {
   fechaEl.textContent = `${nombreDia} ${numeroDia} de ${nombreMes} ${anio}`;
 }
 
+// Formatea una clave YYYY-MM-DD a etiqueta legible (Hoy, Ayer o fecha corta)
+function formatearEtiquetaDia(claveDia) {
+  const hoy = new Date();
+  const ayer = new Date(hoy);
+  ayer.setDate(hoy.getDate() - 1);
+
+  if (claveDia === obtenerClaveFecha(hoy)) return 'Hoy';
+  if (claveDia === obtenerClaveFecha(ayer)) return 'Ayer';
+
+  const fechaObj = claveAFechaLocal(claveDia);
+  const mesesCortos = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  return `${fechaObj.getDate()} ${mesesCortos[fechaObj.getMonth()]}`;
+}
+
 // Calcula y actualiza la posición vertical de la línea roja según la hora actual
 function actualizarLineaAhora() {
   const indicador = document.querySelector('.now-indicator');
@@ -95,7 +116,6 @@ function actualizarLineaAhora() {
   const horaDecimal = ahora.getHours() + (ahora.getMinutes() / 60);
   const totalHorasVisibles = (HORA_FIN - HORA_INICIO) + 1;
 
-  // Ocultar la línea si no es el día de hoy o si está fuera del horario visible
   if (!esHoy || horaDecimal < HORA_INICIO || horaDecimal >= HORA_FIN + 1) {
     indicador.style.display = 'none';
     return;
@@ -111,7 +131,7 @@ function actualizarLineaAhora() {
 // Verifica si un rango propuesto se empalma con actividades existentes o excede el día
 function verificarTraslape(inicioMinutos, duracionMinutos, actividades) {
   const finMinutos = inicioMinutos + duracionMinutos;
-  const limiteFinDia = (HORA_FIN + 1) * 60; // 23:00 (1380 min)
+  const limiteFinDia = (HORA_FIN + 1) * 60;
 
   if (finMinutos > limiteFinDia) {
     return `La actividad excede el horario límite del día (${minutosAHoraStr(limiteFinDia)}).`;
@@ -119,7 +139,6 @@ function verificarTraslape(inicioMinutos, duracionMinutos, actividades) {
 
   for (const act of actividades) {
     const actFin = act.inicioMinutos + act.duracion;
-    // Existe traslape si inicioA < finB y finA > inicioB
     if (inicioMinutos < actFin && finMinutos > act.inicioMinutos) {
       return `Se encima con "${act.titulo}" (${minutosAHoraStr(act.inicioMinutos)} - ${minutosAHoraStr(actFin)}).`;
     }
@@ -226,7 +245,6 @@ function guardarActividadDesdeModal() {
   const titulo = inputTitulo.value.trim();
   const duracion = parseInt(selectDuracion.value, 10) || 60;
 
-  // Regla: No se guarda sin título
   if (!titulo) {
     mostrarAvisoModal('Escribe un título para guardar la actividad.');
     inputTitulo.focus();
@@ -234,8 +252,6 @@ function guardarActividadDesdeModal() {
   }
 
   const actividadesHoy = obtenerActividadesDelDia(fechaActiva);
-
-  // Regla: No se pueden encimar dos actividades en un mismo horario
   const errorTraslape = verificarTraslape(horaSeleccionadaMinutos, duracion, actividadesHoy);
   if (errorTraslape) {
     mostrarAvisoModal(errorTraslape);
@@ -247,7 +263,7 @@ function guardarActividadDesdeModal() {
     titulo,
     inicioMinutos: horaSeleccionadaMinutos,
     duracion,
-    estatus: 'Pendiente'
+    estatus: null
   };
 
   const todas = obtenerTodasLasActividades();
@@ -259,8 +275,332 @@ function guardarActividadDesdeModal() {
   guardarTodasLasActividades(todas);
 
   cerrarModalPlaneacion();
+  revisarPendientesYActualizar();
   dibujarDia();
 }
+
+// ==========================================
+// CAPA 3: BOTÓN AUXILIAR Y PILA DE PENDIENTES
+// ==========================================
+
+// Determina si una actividad no tiene un estatus definitivo asignado
+function estaSinEstatus(actividad) {
+  return !actividad.estatus || actividad.estatus === 'Pendiente' || actividad.estatus === '-';
+}
+
+// Marca automáticamente como "Sin resolución" lo que quedó sin estatus antes de ayer
+function expirarActividadesAnterioresAAyer() {
+  const todas = obtenerTodasLasActividades();
+  const hoy = new Date();
+  const inicioAyer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1, 0, 0, 0, 0);
+  let huboCambios = false;
+
+  Object.keys(todas).forEach((claveDia) => {
+    const fechaDia = claveAFechaLocal(claveDia);
+    if (fechaDia < inicioAyer) {
+      todas[claveDia].forEach((act) => {
+        if (estaSinEstatus(act)) {
+          act.estatus = 'Sin resolución';
+          huboCambios = true;
+        }
+      });
+    }
+  });
+
+  if (huboCambios) {
+    guardarTodasLasActividades(todas);
+  }
+}
+
+// Obtiene todas las actividades ya terminadas en horario pero sin estatus, ordenadas de la más reciente a la más antigua
+function obtenerActividadesPendientesOrdenadas() {
+  expirarActividadesAnterioresAAyer();
+
+  const todas = obtenerTodasLasActividades();
+  const ahora = new Date();
+  const claveHoy = obtenerClaveFecha(ahora);
+  const minutosAhora = ahora.getHours() * 60 + ahora.getMinutes();
+  const pendientes = [];
+
+  Object.keys(todas).forEach((claveDia) => {
+    const fechaDia = claveAFechaLocal(claveDia);
+
+    todas[claveDia].forEach((act) => {
+      if (!estaSinEstatus(act)) return;
+
+      const finMinutos = act.inicioMinutos + act.duracion;
+      let yaPasoHorario = false;
+
+      if (claveDia < claveHoy) {
+        yaPasoHorario = true;
+      } else if (claveDia === claveHoy && finMinutos <= minutosAhora) {
+        yaPasoHorario = true;
+      }
+
+      if (yaPasoHorario) {
+        const timestampFin = fechaDia.getTime() + (finMinutos * 60000);
+        pendientes.push({
+          claveDia,
+          actividad: act,
+          timestampFin
+        });
+      }
+    });
+  });
+
+  // Ordenar de la más reciente a la más antigua
+  pendientes.sort((a, b) => b.timestampFin - a.timestampFin);
+  return pendientes;
+}
+
+// Actualiza el contador numérico y el estado visual del botón flotante auxiliar
+function actualizarBadgeBotonAuxiliar() {
+  const fabBtn = document.querySelector('.fab-assistant');
+  if (!fabBtn) return;
+
+  const badge = fabBtn.querySelector('.fab-badge');
+  pilaPendientes = obtenerActividadesPendientesOrdenadas();
+  const total = pilaPendientes.length;
+
+  if (badge) {
+    badge.textContent = total;
+    badge.style.display = total > 0 ? 'flex' : 'none';
+  }
+
+  fabBtn.setAttribute(
+    'aria-label',
+    total > 0
+      ? `Atender ${total} ${total === 1 ? 'actividad pasada pendiente' : 'actividades pasadas pendientes'}`
+      : 'No hay actividades pendientes por resolver'
+  );
+}
+
+// Muestra una notificación flotante temporal (toast) en pantalla
+function mostrarToast(mensaje) {
+  const contenedor = document.querySelector('.app-container') || document.body;
+  let toast = document.getElementById('tonal-toast');
+
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'tonal-toast';
+    Object.assign(toast.style, {
+      position: 'absolute',
+      bottom: '104px',
+      left: '50%',
+      transform: 'translateX(-50%) translateY(10px)',
+      backgroundColor: '#16181c',
+      color: '#f3f4f6',
+      border: '1px solid #26787d',
+      borderRadius: '6px',
+      padding: '0.6rem 1rem',
+      fontSize: '0.82rem',
+      fontWeight: '500',
+      boxShadow: '0 8px 24px rgba(0, 0, 0, 0.75)',
+      zIndex: '40',
+      opacity: '0',
+      pointerEvents: 'none',
+      transition: 'opacity 0.2s ease, transform 0.2s ease',
+      whiteSpace: 'nowrap',
+      maxWidth: '90%',
+      textOverflow: 'ellipsis',
+      overflow: 'hidden'
+    });
+    contenedor.appendChild(toast);
+  }
+
+  toast.textContent = mensaje;
+  requestAnimationFrame(() => {
+    toast.style.opacity = '1';
+    toast.style.transform = 'translateX(-50%) translateY(0)';
+  });
+
+  clearTimeout(toast._timerId);
+  toast._timerId = setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(-50%) translateY(10px)';
+  }, 2600);
+}
+
+// Crea o devuelve el contenedor modal de la pila de tarjetas pendientes
+function obtenerContenedorStack() {
+  let backdrop = document.getElementById('pending-stack-modal');
+  if (backdrop) return backdrop;
+
+  const appContainer = document.querySelector('.app-container') || document.body;
+
+  backdrop = document.createElement('div');
+  backdrop.id = 'pending-stack-modal';
+  backdrop.className = 'quick-modal-backdrop';
+  backdrop.setAttribute('role', 'dialog');
+  backdrop.setAttribute('aria-modal', 'true');
+  backdrop.setAttribute('aria-label', 'Resolver actividades pendientes');
+
+  backdrop.innerHTML = `
+    <div class="quick-modal-card" style="max-width: 340px; position: relative;">
+      <header class="modal-header" style="margin-bottom: 0.75rem;">
+        <div>
+          <h3 style="font-size: 0.95rem; font-weight: 600;">Actividades sin estatus</h3>
+          <p id="stack-counter-label" style="font-size: 0.74rem; color: #9ca3af; margin-top: 2px;"></p>
+        </div>
+        <button type="button" id="stack-close-btn" class="btn-cancel" style="padding: 0.25rem 0.55rem; font-size: 0.78rem;" aria-label="Cerrar pila">✕</button>
+      </header>
+      <div id="stack-card-stage" style="position: relative; min-height: 195px; display: flex; flex-direction: column; justify-content: space-between;"></div>
+    </div>
+  `;
+
+  appContainer.appendChild(backdrop);
+
+  backdrop.querySelector('#stack-close-btn').addEventListener('click', cerrarStackPendientes);
+  backdrop.addEventListener('click', (evento) => {
+    if (evento.target === backdrop) cerrarStackPendientes();
+  });
+
+  return backdrop;
+}
+
+// Cierra el modal de la pila de tarjetas pendientes
+function cerrarStackPendientes() {
+  const backdrop = document.getElementById('pending-stack-modal');
+  if (backdrop) backdrop.classList.remove('is-open');
+}
+
+// Guarda el estatus seleccionado para la tarjeta actual y avanza a la siguiente
+function resolverActividadEnPila(claveDia, actividadId, nuevoEstatus) {
+  const todas = obtenerTodasLasActividades();
+  const listaDia = todas[claveDia];
+
+  if (listaDia) {
+    const objetivo = listaDia.find((item) => item.id === actividadId);
+    if (objetivo) {
+      objetivo.estatus = nuevoEstatus;
+      guardarTodasLasActividades(todas);
+    }
+  }
+
+  actualizarBadgeBotonAuxiliar();
+  dibujarDia();
+
+  if (pilaPendientes.length === 0) {
+    cerrarStackPendientes();
+    mostrarToast('¡Todo al día! No quedan actividades pendientes.');
+  } else {
+    renderizarTarjetaActualDePila();
+  }
+}
+
+// Dibuja la tarjeta superior de la pila (la actividad pendiente más reciente)
+function renderizarTarjetaActualDePila() {
+  pilaPendientes = obtenerActividadesPendientesOrdenadas();
+
+  if (pilaPendientes.length === 0) {
+    cerrarStackPendientes();
+    return;
+  }
+
+  const backdrop = obtenerContenedorStack();
+  const stage = backdrop.querySelector('#stack-card-stage');
+  const counterLabel = backdrop.querySelector('#stack-counter-label');
+
+  const actual = pilaPendientes[0];
+  const { claveDia, actividad } = actual;
+  const finMinutos = actividad.inicioMinutos + actividad.duracion;
+  const rangoHorario = `${minutosAHoraStr(actividad.inicioMinutos)} - ${minutosAHoraStr(finMinutos)}`;
+  const etiquetaDia = formatearEtiquetaDia(claveDia);
+
+  counterLabel.textContent = `Pendiente 1 de ${pilaPendientes.length} · Más reciente`;
+
+  // Efecto visual de tarjetas apiladas detrás si hay más de 1 pendiente
+  const sombraApilada = pilaPendientes.length > 1
+    ? '0 6px 0 -2px #1e2228, 0 7px 0 -2px #33373d, 0 12px 0 -4px #14171b, 0 13px 0 -4px #2a2e33'
+    : 'none';
+
+  stage.innerHTML = `
+    <div style="
+      background: linear-gradient(180deg, #22262c 0%, #14161a 100%);
+      border: 1px solid #68707a;
+      border-radius: 6px;
+      padding: 1rem;
+      margin-bottom: 0.9rem;
+      box-shadow: ${sombraApilada};
+    ">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+        <span style="font-size: 0.72rem; font-weight: 600; color: #8ce0e5; background: rgba(20, 73, 76, 0.55); border: 1px solid #26787d; padding: 0.15rem 0.5rem; border-radius: 3px;">
+          ${etiquetaDia} · ${rangoHorario}
+        </span>
+        <span style="font-size: 0.72rem; color: #9ca3af;">${actividad.duracion} min</span>
+      </div>
+      <h4 style="font-size: 1rem; font-weight: 600; color: #f3f4f6; line-height: 1.35;">
+        ${actividad.titulo}
+      </h4>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+      <button type="button" data-status="Terminada" style="
+        width: 100%; padding: 0.55rem 0.75rem; border-radius: 4px; cursor: pointer;
+        background: linear-gradient(180deg, #376123 0%, #233f16 100%);
+        border: 1px solid #4d8532; color: #ffffff; font-size: 0.84rem; font-weight: 600; text-align: left;
+      ">✓ Terminada</button>
+
+      <button type="button" data-status="Requiere continuación" style="
+        width: 100%; padding: 0.55rem 0.75rem; border-radius: 4px; cursor: pointer;
+        background-color: #14494c;
+        border: 1px solid #26787d; color: #ffffff; font-size: 0.84rem; font-weight: 600; text-align: left;
+      ">↻ Requiere continuación</button>
+
+      <button type="button" data-status="Cancelada" style="
+        width: 100%; padding: 0.55rem 0.75rem; border-radius: 4px; cursor: pointer;
+        background-color: #2b1d1d;
+        border: 1px solid #a84444; color: #f3f4f6; font-size: 0.84rem; font-weight: 600; text-align: left;
+      ">✕ Cancelada</button>
+    </div>
+  `;
+
+  stage.querySelectorAll('button[data-status]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      resolverActividadEnPila(claveDia, actividad.id, btn.dataset.status);
+    });
+  });
+
+  backdrop.classList.add('is-open');
+}
+
+// Abre la pila de tarjetas al tocar el botón auxiliar o muestra toast si está vacía
+function manejarClickBotonAuxiliar() {
+  pilaPendientes = obtenerActividadesPendientesOrdenadas();
+
+  if (pilaPendientes.length === 0) {
+    mostrarToast('No hay actividades pendientes por resolver.');
+    return;
+  }
+
+  renderizarTarjetaActualDePila();
+}
+
+// Revisa pendientes, actualiza badge y refresca si la pila estaba abierta
+function revisarPendientesYActualizar() {
+  actualizarBadgeBotonAuxiliar();
+
+  const backdrop = document.getElementById('pending-stack-modal');
+  if (backdrop && backdrop.classList.contains('is-open')) {
+    if (pilaPendientes.length === 0) {
+      cerrarStackPendientes();
+    } else {
+      renderizarTarjetaActualDePila();
+    }
+  }
+}
+
+// Configura el evento del botón flotante auxiliar
+function configurarBotonAuxiliar() {
+  const fabBtn = document.querySelector('.fab-assistant');
+  if (!fabBtn) return;
+
+  fabBtn.addEventListener('click', manejarClickBotonAuxiliar);
+}
+
+// ==========================================
+// RENDERIZADO DEL CALENDARIO DIARIO
+// ==========================================
 
 // Renderiza cada actividad guardada en su renglón ocupando su altura proporcional
 function renderizarActividades(actividades) {
@@ -282,8 +622,11 @@ function renderizarActividades(actividades) {
     const topPorcentaje = (offsetMinutos / 60) * 100;
     const alturaPorcentaje = (act.duracion / 60) * 100;
 
+    const esTerminada = act.estatus === 'Terminada';
+    const textoEstatus = estaSinEstatus(act) ? '-' : act.estatus;
+
     const card = document.createElement('article');
-    card.className = `activity-card ${act.estatus === 'Terminada' ? 'status-completed' : 'status-pending'}`;
+    card.className = `activity-card ${esTerminada ? 'status-completed' : 'status-pending'}`;
     card.style.position = 'absolute';
     card.style.left = '2px';
     card.style.right = '2px';
@@ -297,7 +640,7 @@ function renderizarActividades(actividades) {
 
     const statusEl = document.createElement('span');
     statusEl.className = 'activity-status';
-    statusEl.textContent = `${horarioTexto} · Estatus: ${act.estatus === 'Terminada' ? 'Terminada' : '-'}`;
+    statusEl.textContent = `${horarioTexto} · Estatus: ${textoEstatus}`;
 
     card.appendChild(titleEl);
     card.appendChild(statusEl);
@@ -310,13 +653,11 @@ function calcularMinutoDisponibleEnFila(horaBloque, actividades) {
   const inicioHora = horaBloque * 60;
   const finHora = inicioHora + 60;
 
-  // Si el inicio exacto de la hora (:00) está libre, usar :00
   const ocupadoEnPunto = actividades.some(
     (act) => inicioHora >= act.inicioMinutos && inicioHora < act.inicioMinutos + act.duracion
   );
   if (!ocupadoEnPunto) return inicioHora;
 
-  // Si :00 está ocupado (ej. actividad previa de 30 min), revisar si :30 está libre
   const inicioMediaHora = inicioHora + 30;
   const ocupadoMediaHora = actividades.some(
     (act) => inicioMediaHora >= act.inicioMinutos && inicioMediaHora < act.inicioMinutos + act.duracion
@@ -363,7 +704,6 @@ function dibujarDia() {
     slot.setAttribute('aria-label', `Reservar horario de ${horaInicioStr} a ${horaFinStr}`);
 
     const manejarSeleccionSlot = (evento) => {
-      // Ignorar clics directos sobre una tarjeta ya existente
       if (evento.target.closest('.activity-card')) return;
 
       const minutoLibre = calcularMinutoDisponibleEnFila(hora, actividadesHoy);
@@ -406,7 +746,6 @@ function configurarEventosModal() {
 
   btnCancel.addEventListener('click', cerrarModalPlaneacion);
 
-  // Actualizar previsualización en tiempo real al cambiar la duración en el selector
   selectDuracion.addEventListener('change', () => {
     if (horaSeleccionadaMinutos === null) return;
     const nuevaDuracion = parseInt(selectDuracion.value, 10) || 60;
@@ -417,36 +756,44 @@ function configurarEventosModal() {
     mostrarAvisoModal(errorTraslape || '');
   });
 
-  // Limpiar aviso de error cuando el usuario empieza a escribir el título
   inputTitulo.addEventListener('input', () => {
     if (inputTitulo.value.trim()) {
       mostrarAvisoModal('');
     }
   });
 
-  // Cerrar modal al hacer clic fuera de la tarjeta o presionar Escape
   modal.addEventListener('click', (evento) => {
     if (evento.target === modal) cerrarModalPlaneacion();
   });
 
   document.addEventListener('keydown', (evento) => {
-    if (evento.key === 'Escape' && modal.classList.contains('is-open')) {
-      cerrarModalPlaneacion();
+    if (evento.key === 'Escape') {
+      if (modal.classList.contains('is-open')) cerrarModalPlaneacion();
+      cerrarStackPendientes();
     }
   });
 }
 
-// Inicializa los componentes visuales, eventos y reloj en tiempo real
+// Inicializa los componentes visuales, eventos y temporizadores en tiempo real
 function iniciarApp() {
   actualizarFecha();
   actualizarReloj();
   configurarEventosModal();
+  configurarBotonAuxiliar();
+  revisarPendientesYActualizar();
   dibujarDia();
 
+  // Actualizar reloj y línea roja cada segundo
   setInterval(() => {
     actualizarReloj();
     actualizarLineaAhora();
   }, 1000);
+
+  // Regla: Revisar cada 30 segundos si hay actividades pendientes o expiradas
+  setInterval(() => {
+    revisarPendientesYActualizar();
+    dibujarDia();
+  }, 30000);
 }
 
 // Ejecutar cuando el DOM esté completamente cargado
