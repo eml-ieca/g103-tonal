@@ -798,3 +798,109 @@ function iniciarApp() {
 
 // Ejecutar cuando el DOM esté completamente cargado
 document.addEventListener('DOMContentLoaded', iniciarApp);
+
+// ==========================================
+// CAPA 4: NAVEGACIÓN ENTRE DÍAS Y SOLO LECTURA
+// ==========================================
+
+// Devuelve una fecha normalizada a medianoche local (00:00:00)
+function normalizarMedianoche(fecha) {
+  return new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate(), 0, 0, 0, 0);
+}
+
+// Verifica si la fecha consultada es anterior al día de hoy
+function esDiaPasado(fecha) {
+  const hoy = normalizarMedianoche(new Date());
+  return normalizarMedianoche(fecha) < hoy;
+}
+
+// Verifica si la fecha alcanzó el límite máximo permitido (mañana = hoy + 1 día)
+function alcanzoLimiteFuturo(fecha) {
+  const manana = normalizarMedianoche(new Date());
+  manana.setDate(manana.getDate() + 1);
+  return normalizarMedianoche(fecha) >= manana;
+}
+
+// Sincroniza el estado de los botones de navegación y el modo solo lectura del tablero
+function actualizarEstadoNavegacionDias() {
+  const btnSiguiente = document.querySelector('.nav-arrow-btn[aria-label*="siguiente"]');
+  const timelineGrid = document.getElementById('timeline-grid');
+
+  if (btnSiguiente) {
+    const bloquearSiguiente = alcanzoLimiteFuturo(fechaActiva);
+    btnSiguiente.disabled = bloquearSiguiente;
+    btnSiguiente.setAttribute('aria-disabled', String(bloquearSiguiente));
+  }
+
+  if (timelineGrid) {
+    timelineGrid.classList.toggle('is-past-day', esDiaPasado(fechaActiva));
+  }
+}
+
+// Desplaza la vista un día hacia atrás (-1) o hacia adelante (+1) respetando el límite
+function navegarDias(delta) {
+  const destino = normalizarMedianoche(fechaActiva);
+  destino.setDate(destino.getDate() + delta);
+
+  const limiteMaximo = normalizarMedianoche(new Date());
+  limiteMaximo.setDate(limiteMaximo.getDate() + 1);
+
+  if (destino > limiteMaximo) return;
+
+  fechaActiva = destino;
+  cerrarModalPlaneacion();
+  actualizarFecha();
+  dibujarDia();
+  actualizarEstadoNavegacionDias();
+}
+
+// Regresa directamente al día actual al pulsar la pestaña "DÍA"
+function navegarADiaActual() {
+  fechaActiva = new Date();
+  cerrarModalPlaneacion();
+  actualizarFecha();
+  dibujarDia();
+  actualizarEstadoNavegacionDias();
+}
+
+// Configura los controles de navegación y bloquea la edición en días pasados
+function configurarNavegacionTemporal() {
+  const btnAnterior = document.querySelector('.nav-arrow-btn[aria-label*="anterior"]');
+  const btnSiguiente = document.querySelector('.nav-arrow-btn[aria-label*="siguiente"]');
+  const tabDia = Array.from(document.querySelectorAll('.tabs-nav .tab-btn'))
+    .find((btn) => btn.textContent.trim().toUpperCase() === 'DÍA');
+  const timelineGrid = document.getElementById('timeline-grid');
+
+  if (btnAnterior) {
+    btnAnterior.addEventListener('click', () => navegarDias(-1));
+  }
+
+  if (btnSiguiente) {
+    btnSiguiente.addEventListener('click', () => navegarDias(1));
+  }
+
+  if (tabDia) {
+    tabDia.addEventListener('click', navegarADiaActual);
+  }
+
+  // Intercepta clics y teclado en fase de captura para impedir planeación en el pasado
+  if (timelineGrid) {
+    const bloquearEdicionPasado = (evento) => {
+      if (!esDiaPasado(fechaActiva)) return;
+      if (evento.type === 'keydown' && evento.key !== 'Enter' && evento.key !== ' ') return;
+
+      if (evento.target.closest('.time-slot')) {
+        evento.stopImmediatePropagation();
+        evento.preventDefault();
+      }
+    };
+
+    timelineGrid.addEventListener('click', bloquearEdicionPasado, true);
+    timelineGrid.addEventListener('keydown', bloquearEdicionPasado, true);
+  }
+
+  actualizarEstadoNavegacionDias();
+  setInterval(actualizarEstadoNavegacionDias, 30000);
+}
+
+document.addEventListener('DOMContentLoaded', configurarNavegacionTemporal);
