@@ -450,3 +450,19 @@ body {
   border: 1px solid var(--teal-border);
   color: #ffffff;
 }
+
+/* --- CAPA 4: ESTADOS DE NAVEGACIÓN TEMPORAL Y SOLO LECTURA --- */
+.nav-arrow-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.timeline-grid.is-past-day .time-slot {
+  cursor: default;
+}
+
+.timeline-grid.is-past-day .time-slot:not(.has-event):hover,
+.timeline-grid.is-past-day .time-slot:not(.has-event):focus-visible {
+  background-color: transparent;
+}
