@@ -38,7 +38,7 @@ Por capas, cada una pedida a la IA con el mismo formato de prompt: **ROL, OBJETI
 4. Ayer y mañana.
 5. Instalable (PWA).
 
-## Como instalar Tonal
+## Como instalar Tonal v1.0
 
 Tonal es una aplicación web instalable (PWA): no está en ninguna tienda.
 
