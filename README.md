@@ -37,3 +37,18 @@ Por capas, cada una pedida a la IA con el mismo formato de prompt: **ROL, OBJETI
 3. Botón auxiliar con pila de tarjetas.
 4. Ayer y mañana.
 5. Instalable (PWA).
+
+## Como instalar Tonal
+
+Tonal es una aplicación web instalable (PWA): no está en ninguna tienda.
+
+**Android (Chrome)**
+1. Abre https://eml-ieca.github.io/g103-tonal/
+2. Menú de tres puntos › **Instalar app** (o "Agregar a pantalla principal").
+
+**iPhone (Safari)**
+1. Abre la misma dirección en Safari.
+2. Botón **Compartir** › **Agregar a inicio**.
+
+Se abre desde su ícono, a pantalla completa, y funciona sin internet.
+Tus actividades se guardan solo en ese dispositivo.
